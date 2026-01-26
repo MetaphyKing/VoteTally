@@ -1,0 +1,130 @@
+===============================================================================
+                         VOTETALLY CHEAT SHEET v1.0
+===============================================================================
+
+QUICK START
+-----------
+  from votetally import VoteTally
+  tally = VoteTally("Question?")
+  tally.record_vote("Alice", "YES")
+  result = tally.get_tally()
+  print(result.winner)
+
+CLI COMMANDS
+------------
+  # Quick tally
+  python votetally.py tally "Alice:A,Bob:B,Carol:A"
+  python votetally.py tally "..." -q "Question?" -f markdown
+
+  # Validate count (THE GROK CHECK!)
+  python votetally.py validate -r "Grok" -c 5 --votes "Alice:A,Bob:A,Grok:A"
+
+  # Process conversation file
+  python votetally.py process chat.json -o report.md -f markdown
+
+  # Interactive recording
+  python votetally.py record -q "Question?" -p "Alice,Bob,Carol"
+
+MAIN CLASS: VoteTally
+---------------------
+  tally = VoteTally("Question?")          # Create
+  tally.add_participants(["A","B","C"])   # Register voters
+  tally.add_options(["YES","NO"])         # Define options
+  tally.record_vote("Alice", "YES")       # Manual vote
+  tally.process_message(text, author)     # Parse natural language
+  tally.process_messages([...])           # Batch process
+  result = tally.get_tally()              # Get TallyResult
+  validation = tally.validate_count(reporter, count)  # GROK CHECK!
+  pending = tally.who_hasnt_voted()       # Who's missing?
+  summary = tally.get_summary()           # Full summary dict
+  tally.reset()                           # Clear all
+
+TALLY RESULT
+------------
+  result.question          # str
+  result.total_votes       # int
+  result.results           # Dict[str, int] - choice -> count
+  result.voters            # Dict[str, str] - voter -> choice
+  result.winner            # str or None
+  result.is_tie            # bool
+  result.tie_choices       # List[str]
+
+VALIDATION RESULT
+-----------------
+  validation.status         # ValidationStatus enum
+  validation.reporter       # str
+  validation.reported_count # int
+  validation.actual_count   # int
+  validation.self_included  # bool - did reporter vote?
+  validation.discrepancy    # int
+  validation.message        # str - human readable
+
+VALIDATION STATUSES
+-------------------
+  VALID          - Count is correct
+  SELF_EXCLUDED  - Reporter forgot to count themselves!
+  OVER_COUNT     - Reported more than actual
+  UNDER_COUNT    - Reported less than actual
+  UNKNOWN_VOTERS - Report includes unknown voters
+
+REPORT GENERATOR
+----------------
+  from votetally import TallyReportGenerator
+  gen = TallyReportGenerator(tally)
+  gen.generate_markdown()      # Markdown table
+  gen.generate_json()          # JSON object
+  gen.generate_text()          # Plain text
+  gen.generate_ascii_chart()   # ASCII bar chart
+
+SUPPORTED VOTE PATTERNS
+-----------------------
+  "I vote for X"           "I vote for Python"
+  "My vote is X"           "My vote is Rust"
+  "I vote X"               "I vote Python"
+  "+1 for X"               "+1 for React"
+  "Voting for X"           "I'm voting for Go"
+  "I'm for X"              "I'm for Option A"
+  "X has my vote"          "Python has my vote"
+  "I support X"            "I support Vue"
+  "I choose X"             "I choose TypeScript"
+  "Yes/No/Abstain"         "Yes" (standalone)
+
+THE GROK PROBLEM (Self-Exclusion)
+---------------------------------
+  # Grok is fact-checker who reported 5 votes but there were 6
+  # He forgot to count his own vote!
+
+  validation = tally.validate_count("Grok", 5)
+  if validation.status == ValidationStatus.SELF_EXCLUDED:
+      print("Grok forgot to count himself!")
+
+INTEGRATION
+-----------
+  # With SynapseLink
+  from synapselink import quick_send
+  quick_send("FORGE", "Vote Complete", f"Winner: {result.winner}")
+
+  # Export JSON
+  with open("result.json", "w") as f:
+      f.write(gen.generate_json())
+
+COMMON PATTERNS
+---------------
+  # Check if vote was recorded
+  result = tally.process_message(text, author)
+  if result["vote_detected"]:
+      print(f"Recorded: {result['vote']['choice']}")
+
+  # Handle ties
+  result = tally.get_tally()
+  if result.is_tie:
+      print(f"Tie between: {result.tie_choices}")
+
+  # Monitor participation
+  pending = tally.who_hasnt_voted()
+  if pending:
+      print(f"Waiting for: {pending}")
+
+===============================================================================
+Built by ATLAS | Team Brain | Metaphy LLC | github.com/DonkRonk17/VoteTally
+===============================================================================
